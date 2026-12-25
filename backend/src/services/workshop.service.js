@@ -20,10 +20,18 @@ function assertValid(data) {
   }
 }
 
+function sumSeats(bookings) {
+  return bookings.reduce((total, booking) => total + booking.seats, 0);
+}
+
 async function listWorkshops() {
-  return prisma.workshop.findMany({
+  const workshops = await prisma.workshop.findMany({
     orderBy: { date: 'asc' },
-    include: { _count: { select: { bookings: true } } },
+    include: { bookings: { select: { seats: true } } },
+  });
+  return workshops.map(({ bookings, ...workshop }) => {
+    const bookedSeats = sumSeats(bookings);
+    return { ...workshop, bookedSeats, availableSeats: workshop.capacity - bookedSeats };
   });
 }
 
@@ -35,7 +43,8 @@ async function getWorkshopById(id) {
   if (!workshop) {
     throw new HttpError(404, 'Workshop not found');
   }
-  return workshop;
+  const bookedSeats = sumSeats(workshop.bookings);
+  return { ...workshop, bookedSeats, availableSeats: workshop.capacity - bookedSeats };
 }
 
 async function createWorkshop(data) {
@@ -44,8 +53,13 @@ async function createWorkshop(data) {
 }
 
 async function updateWorkshop(id, data) {
-  await getWorkshopById(id);
+  const current = await getWorkshopById(id);
   assertValid(data);
+  if (data.capacity < current.bookedSeats) {
+    throw new HttpError(400, 'Capacity cannot be lower than the seats already booked', [
+      `booked seats: ${current.bookedSeats}`,
+    ]);
+  }
   return prisma.workshop.update({ where: { id }, data: toWorkshopData(data) });
 }
 
