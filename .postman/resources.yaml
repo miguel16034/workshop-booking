@@ -1,0 +1,7 @@
+# Use this workspace to collaborate
+workspace:
+  id: 83fbf72e-cac7-4968-8658-64de4a21fa26
+
+localResources:
+  collections:
+    - ../backend/postman/workshop-booking.postman_collection.json
